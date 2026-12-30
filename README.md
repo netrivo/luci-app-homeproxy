@@ -29,7 +29,7 @@
 
 依赖：`sing-box`、`firewall4`、`kmod-nft-tproxy`、`ucode-mod-digest`。使用 Tun 模式还需要 `ip-full` 和 `kmod-tun`。
 
-安装包可在 [Actions](https://github.com/netrivo/homeproxy/actions) 页面的构建结果中下载（需要登录 GitHub）。传到路由器的 `/tmp` 后安装：
+安装包可在 [Actions](https://github.com/netrivo/luci-app-homeproxy/actions) 页面的构建结果中下载（需要登录 GitHub）。传到路由器的 `/tmp` 后安装：
 
 ```sh
 # 备份已有配置
