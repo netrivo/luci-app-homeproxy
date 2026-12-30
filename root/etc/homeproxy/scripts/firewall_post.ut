@@ -537,6 +537,8 @@ chain mangle_prerouting {
 }
 
 chain mangle_output {
+	{#- Replies must leave the way the connection came in, e.g. those of the servers #}
+	ct direction reply counter return
 	meta nfproto { {{ (ipv6_support === '1') ? 'ipv4, ipv6' : 'ipv4' }} } meta l4proto udp jump homeproxy_mangle_output
 }
 {% endif %}
@@ -660,6 +662,8 @@ chain mangle_prerouting {
 }
 
 chain mangle_output {
+	{#- Replies must leave the way the connection came in, e.g. those of the servers #}
+	ct direction reply counter return
 	meta nfproto { {{ (ipv6_support === '1') ? 'ipv4, ipv6' : 'ipv4' }} } meta l4proto { {{ (proxy_mode === 'tun') ? 'tcp, udp' : 'udp' }} } jump homeproxy_mangle_tun
 }
 {% endif %}
