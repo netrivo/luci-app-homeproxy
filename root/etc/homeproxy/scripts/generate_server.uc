@@ -8,10 +8,12 @@
 'use strict';
 
 import { writefile } from 'fs';
+import { connect } from 'ubus';
 import { cursor } from 'uci';
 
 import {
 	isEmpty, strToBool, strToInt, strToTime,
+	generateEndpoint, generateOutbound,
 	removeBlankAttrs, HP_DIR, RUN_DIR
 } from 'homeproxy';
 
@@ -21,7 +23,10 @@ const uci = cursor();
 const uciconfig = 'homeproxy';
 uci.load(uciconfig);
 
-const uciserver = 'server';
+const uciinfra = 'infra',
+      ucimain = 'config',
+      ucinode = 'node',
+      uciserver = 'server';
 
 const log_level = uci.get(uciconfig, uciserver, 'log_level') || 'warn';
 /* UCI config end */
@@ -38,9 +43,15 @@ config.log = {
 
 config.inbounds = [];
 
+/* Inbound tag -> node section, for inbounds with a dedicated outbound node */
+const inbound_nodes = {};
+
 uci.foreach(uciconfig, uciserver, (cfg) => {
 	if (cfg.enabled !== '1')
 		return;
+
+	if (!isEmpty(cfg.outbound_node))
+		inbound_nodes['cfg-' + cfg['.name'] + '-in'] = cfg.outbound_node;
 
 	push(config.inbounds, {
 		type: cfg.type,
@@ -180,6 +191,95 @@ uci.foreach(uciconfig, uciserver, (cfg) => {
 
 if (length(config.inbounds) === 0)
 	exit(1);
+
+/* Dedicated outbound nodes start */
+if (length(inbound_nodes)) {
+	const self_mark = uci.get(uciconfig, uciinfra, 'self_mark') || '100',
+	      ipv6_support = uci.get(uciconfig, ucimain, 'ipv6_support') || '0';
+
+	const wan_dns = connect()?.call('network.interface', 'status', {'interface': 'wan'})?.['dns-server']?.[0] || '223.5.5.5';
+
+	config.dns = {
+		servers: [
+			{
+				tag: 'system-dns',
+				type: 'local'
+			},
+			/* Resolve node addresses without going through the client */
+			{
+				tag: 'default-dns',
+				type: 'udp',
+				server: wan_dns,
+				routing_mark: strToInt(self_mark)
+			}
+		],
+		final: 'system-dns'
+	};
+
+	config.endpoints = [];
+
+	/* Unmarked on purpose: other inbounds keep following the client rules */
+	config.outbounds = [
+		{
+			type: 'direct',
+			tag: 'direct-out'
+		}
+	];
+
+	config.route = {
+		rules: [],
+		default_domain_resolver: {
+			server: 'system-dns'
+		},
+		final: 'direct-out'
+	};
+
+	const generated_nodes = {};
+	for (let inbound, node in inbound_nodes) {
+		const node_cfg = uci.get_all(uciconfig, node);
+
+		/* Never fall back to another route if the node is gone */
+		if (node_cfg?.['.type'] !== ucinode) {
+			warn(sprintf("%s: outbound node %s is missing, rejecting its connections.\n", inbound, node));
+			push(config.route.rules, {
+				inbound: inbound,
+				action: 'reject'
+			});
+			continue;
+		}
+
+		if (!generated_nodes[node]) {
+			const is_endpoint = (node_cfg.type === 'wireguard');
+			const outbound = is_endpoint ? generateEndpoint(node_cfg) : generateOutbound(node_cfg, self_mark);
+
+			/* The mark keeps the client from proxying this traffic again */
+			outbound.routing_mark = strToInt(self_mark);
+			outbound.domain_resolver = {
+				server: 'default-dns',
+				strategy: (ipv6_support !== '1') ? 'ipv4_only' : null
+			};
+
+			push(is_endpoint ? config.endpoints : config.outbounds, outbound);
+			generated_nodes[node] = outbound.tag;
+		}
+
+		push(config.route.rules, {
+			inbound: inbound,
+			ip_is_private: true,
+			action: 'route',
+			outbound: 'direct-out'
+		});
+		push(config.route.rules, {
+			inbound: inbound,
+			action: 'route',
+			outbound: generated_nodes[node]
+		});
+	}
+
+	if (isEmpty(config.endpoints))
+		config.endpoints = null;
+}
+/* Dedicated outbound nodes end */
 
 system('mkdir -p ' + RUN_DIR);
 writefile(RUN_DIR + '/sing-box-s.json', sprintf('%.J\n', removeBlankAttrs(config)));

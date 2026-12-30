@@ -27,6 +27,7 @@ uci.load(uciconfig);
 
 const ucimain = 'config',
       ucinode = 'node',
+      uciserver = 'server',
       ucisubscription = 'subscription';
 
 const allow_insecure = uci.get(uciconfig, ucisubscription, 'allow_insecure') || '0',
@@ -81,6 +82,23 @@ function log(...args) {
 
 function service_action(action) {
 	return system([ '/etc/init.d/homeproxy', action ]);
+}
+
+/* Snapshot of the nodes used as dedicated outbounds by the enabled servers */
+function get_server_nodes() {
+	if (uci.get(uciconfig, uciserver, 'enabled') !== '1')
+		return '';
+
+	let nodes = {};
+	uci.foreach(uciconfig, uciserver, (cfg) => {
+		if (cfg.enabled !== '1' || isEmpty(cfg.outbound_node))
+			return;
+
+		const node = uci.get_all(uciconfig, cfg.outbound_node) || {};
+		nodes[cfg.outbound_node] = map(filter(sort(keys(node)), (k) => substr(k, 0, 1) !== '.'), (k) => [k, node[k]]);
+	});
+
+	return sprintf('%J', nodes);
 }
 
 function parse_uri(uri) {
@@ -556,6 +574,8 @@ function main() {
 		return false;
 	}
 
+	const old_server_nodes = get_server_nodes();
+
 	let added = 0, removed = 0;
 	uci.foreach(uciconfig, ucinode, (cfg) => {
 		/* Nodes created by the user */
@@ -596,6 +616,13 @@ function main() {
 	uci.commit(uciconfig);
 
 	let need_restart = (via_proxy !== '1');
+
+	/* Restarting briefly interrupts the proxy, so only do it if really needed */
+	if (!need_restart && get_server_nodes() !== old_server_nodes) {
+		need_restart = true;
+		log('Outbound nodes of the servers have changed.');
+	}
+
 	if (!isEmpty(main_node)) {
 		const first_server = uci.get_first(uciconfig, ucinode);
 		if (first_server) {

@@ -872,6 +872,10 @@ msgstr ""
 msgid "Flow"
 msgstr ""
 
+#: htdocs/luci-static/resources/view/homeproxy/server.js:214
+msgid "Follow client settings"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/homeproxy/client.js:423
 msgid "For resolving domain name in the server address."
 msgstr ""
@@ -1312,6 +1316,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/homeproxy/status.js:184
 msgid "Log is empty."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/homeproxy/server.js:220
+msgid "Missing node: %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/homeproxy/node.js:930
@@ -2063,6 +2071,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/homeproxy/client.js:1344
 msgid "Rule set URL"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/homeproxy/server.js:213
+msgid "Send all connections of this server through the given node, except for those to private addresses."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/homeproxy/client.js:618

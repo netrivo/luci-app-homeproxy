@@ -126,6 +126,15 @@ return view.extend({
 		let m, s, o;
 		let features = data[1];
 
+		let proxy_nodes = {};
+		uci.sections(data[0], 'node', (res) => {
+			let nodeaddr = ((res.type === 'direct') ? res.override_address : res.address) || '',
+			    nodeport = ((res.type === 'direct') ? res.override_port : res.port) || '';
+
+			proxy_nodes[res['.name']] = String.format('[%s] %s', res.type, res.label ||
+				((nodeaddr.includes(':') ? String.format('[%s]', nodeaddr) : nodeaddr) + ':' + nodeport));
+		});
+
 		m = new form.Map('homeproxy', _('HomeProxy Server'),
 			_('The modern ImmortalWrt proxy platform for ARM64/AMD64.'));
 
@@ -199,6 +208,17 @@ return view.extend({
 			_('The port must be unique.'));
 		o.datatype = 'port';
 		o.validate = L.bind(hp.validateUniqueValue, this, data[0], 'server', 'port');
+
+		o = s.option(form.ListValue, 'outbound_node', _('Outbound node'),
+			_('Send all connections of this server through the given node, except for those to private addresses.'));
+		o.value('', _('Follow client settings'));
+		for (let i in proxy_nodes)
+			o.value(i, proxy_nodes[i]);
+		/* Keep dangling references visible, otherwise saving would silently reset them */
+		uci.sections(data[0], 'server', (res) => {
+			if (res.outbound_node && !proxy_nodes[res.outbound_node])
+				o.value(res.outbound_node, _('Missing node: %s').format(res.outbound_node));
+		});
 
 		o = s.option(form.Value, 'username', _('Username'));
 		o.depends('type', 'http');
