@@ -3,6 +3,7 @@ name: Build ipk for HomeProxy
 on:
   push:
     branches:
+      - 'main'
       - 'master'
       - 'dev'
     paths:
@@ -15,6 +16,7 @@ on:
 
   pull_request:
     branches:
+      - 'main'
       - 'master'
       - 'dev'
     types:

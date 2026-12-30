@@ -4,6 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `luci-app-homeproxy` is an ImmortalWrt/OpenWrt LuCI app that drives sing-box as a transparent proxy client and/or server. There is no compiled code: `htdocs/` installs to `/www/`, `root/` installs to `/`. Backend scripts are [ucode](https://ucode.mein.io/) (`.uc`, and `.ut` for templates), not JavaScript, despite the similar syntax.
 
+## Branches
+
+This is a fork (`origin`) of `immortalwrt/homeproxy` (`upstream`). `main` is the fork's own version and the one to build from; `master` mirrors upstream and must not get fork commits. Take upstream updates by merging `master` into `main`. Base pull requests for upstream on `upstream/dev`, without fork-only files such as this one.
+
 ## Commands
 
 There is no test suite or linter. CI (`.github/workflows/build-ipk.yml`) only builds packages.
